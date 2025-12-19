@@ -74,6 +74,7 @@ body {
         opacity: 0;
         transform: scale(0.9);
     }
+
     to {
         opacity: 1;
         transform: scale(1);
@@ -115,6 +116,56 @@ body {
 .hint {
     font-size: 0.8rem;
     color: var(--text-muted);
+}
+
+/* API 옵션 스타일 */
+.api-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    margin-bottom: 1.5rem;
+    text-align: left;
+}
+
+.api-option {
+    padding: 1rem;
+    background: var(--bg-tertiary);
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+}
+
+.api-option.recommended {
+    border-color: var(--accent-pink);
+    background: rgba(255, 107, 157, 0.1);
+}
+
+.api-option .badge {
+    display: inline-block;
+    background: var(--accent-pink);
+    color: white;
+    font-size: 0.7rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    margin-bottom: 0.3rem;
+}
+
+.api-option strong {
+    display: block;
+    margin-bottom: 0.2rem;
+}
+
+.api-option small {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.api-option a {
+    color: var(--accent-pink);
+    text-decoration: none;
+}
+
+.api-option a:hover {
+    text-decoration: underline;
 }
 
 .ending-content {
@@ -368,6 +419,7 @@ body {
         opacity: 0;
         transform: translateY(10px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -453,13 +505,29 @@ body {
     animation: typingBounce 1.4s infinite;
 }
 
-.typing-indicator span:nth-child(1) { animation-delay: 0s; }
-.typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
-.typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+.typing-indicator span:nth-child(1) {
+    animation-delay: 0s;
+}
+
+.typing-indicator span:nth-child(2) {
+    animation-delay: 0.2s;
+}
+
+.typing-indicator span:nth-child(3) {
+    animation-delay: 0.4s;
+}
 
 @keyframes typingBounce {
-    0%, 60%, 100% { transform: translateY(0); }
-    30% { transform: translateY(-5px); }
+
+    0%,
+    60%,
+    100% {
+        transform: translateY(0);
+    }
+
+    30% {
+        transform: translateY(-5px);
+    }
 }
 
 .typing-text {
@@ -552,13 +620,26 @@ body {
 }
 
 @keyframes affectionPop {
-    0% { transform: scale(0) translateY(-20px); opacity: 0; }
-    50% { transform: scale(1.1) translateY(0); }
-    100% { transform: scale(1) translateY(0); opacity: 1; }
+    0% {
+        transform: scale(0) translateY(-20px);
+        opacity: 0;
+    }
+
+    50% {
+        transform: scale(1.1) translateY(0);
+    }
+
+    100% {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+    }
 }
 
 @keyframes affectionFade {
-    to { opacity: 0; transform: translateY(-20px); }
+    to {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
 }
 
 /* ============================================
@@ -568,7 +649,7 @@ body {
     #app {
         flex-direction: column;
     }
-    
+
     .sidebar {
         width: 100%;
         flex-direction: row;
@@ -576,39 +657,39 @@ body {
         padding: 1rem;
         gap: 1rem;
     }
-    
+
     .character-profile {
         display: flex;
         align-items: center;
         gap: 1rem;
         text-align: left;
     }
-    
+
     .avatar-container {
         margin-bottom: 0;
     }
-    
+
     .avatar {
         width: 60px;
         height: 60px;
         font-size: 1.5rem;
     }
-    
+
     .affection-container {
         flex: 1;
         min-width: 200px;
     }
-    
+
     .sidebar-buttons {
         display: flex;
         gap: 0.5rem;
         width: 100%;
     }
-    
+
     .sidebar-buttons button {
         margin-bottom: 0;
     }
-    
+
     .character-select {
         width: 100%;
         margin-top: 0;

@@ -1,14 +1,37 @@
 /**
  * AI 클라이언트
  * 
- * OpenAI API를 호출하여 캐릭터 응답을 생성합니다.
+ * OpenAI API 또는 Google Gemini API를 호출하여 캐릭터 응답을 생성합니다.
+ * 
+ * 💡 Gemini API는 무료 티어로 분당 60회 요청 가능!
  */
+
+// API 제공자 타입
+const API_PROVIDERS = {
+    OPENAI: "openai",
+    GEMINI: "gemini"
+};
 
 class AIClient {
     constructor() {
         this.apiKey = null;
-        this.model = "gpt-4o-mini"; // 비용 효율적인 모델
-        this.baseUrl = "https://api.openai.com/v1/chat/completions";
+        this.provider = API_PROVIDERS.GEMINI; // 기본값: Gemini (무료!)
+
+        // OpenAI 설정
+        this.openaiModel = "gpt-4o-mini";
+        this.openaiUrl = "https://api.openai.com/v1/chat/completions";
+
+        // Gemini 설정 (무료!)
+        this.geminiModel = "gemini-2.0-flash-exp";
+        this.geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models";
+    }
+
+    /**
+     * API 제공자 설정
+     * @param {"openai" | "gemini"} provider 
+     */
+    setProvider(provider) {
+        this.provider = provider;
     }
 
     /**
@@ -17,6 +40,12 @@ class AIClient {
      */
     setApiKey(key) {
         this.apiKey = key;
+        // API 키 형식으로 제공자 자동 감지
+        if (key.startsWith("sk-")) {
+            this.provider = API_PROVIDERS.OPENAI;
+        } else if (key.startsWith("AIza")) {
+            this.provider = API_PROVIDERS.GEMINI;
+        }
     }
 
     /**
@@ -87,20 +116,101 @@ ${speechInstructions[level]}
             throw new Error("API 키가 설정되지 않았습니다.");
         }
 
-        const systemPrompt = this.buildSystemPrompt(character);
+        if (this.provider === API_PROVIDERS.GEMINI) {
+            return this.chatWithGemini(character, messages);
+        } else {
+            return this.chatWithOpenAI(character, messages);
+        }
+    }
 
-        // 최근 20개 메시지만 전송
+    /**
+     * Gemini API로 채팅 (무료!)
+     */
+    async chatWithGemini(character, messages) {
+        const systemPrompt = this.buildSystemPrompt(character);
+        const recentMessages = messages.slice(-20);
+
+        // Gemini 형식으로 메시지 변환
+        const contents = [];
+
+        // 시스템 프롬프트를 첫 번째 사용자 메시지로 포함
+        contents.push({
+            role: "user",
+            parts: [{ text: `[시스템 지시사항]\n${systemPrompt}\n\n이제부터 대화를 시작합니다. 위의 캐릭터로 응답해주세요.` }]
+        });
+        contents.push({
+            role: "model",
+            parts: [{ text: character.getGreeting() }]
+        });
+
+        // 실제 대화 내용 추가
+        for (const msg of recentMessages) {
+            contents.push({
+                role: msg.role === "user" ? "user" : "model",
+                parts: [{ text: msg.content }]
+            });
+        }
+
+        try {
+            const url = `${this.geminiUrl}/${this.geminiModel}:generateContent?key=${this.apiKey}`;
+
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    contents: contents,
+                    generationConfig: {
+                        temperature: 0.8,
+                        maxOutputTokens: 200
+                    }
+                })
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                if (response.status === 400) {
+                    throw new Error("API 키가 올바르지 않습니다.");
+                } else if (response.status === 429) {
+                    throw new Error("API 사용량을 초과했습니다. 잠시 후 다시 시도해주세요.");
+                } else {
+                    throw new Error(error.error?.message || "API 오류가 발생했습니다.");
+                }
+            }
+
+            const data = await response.json();
+
+            if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
+                return data.candidates[0].content.parts[0].text.trim();
+            } else {
+                throw new Error("응답을 생성할 수 없습니다.");
+            }
+
+        } catch (error) {
+            if (error.message.includes("Failed to fetch")) {
+                throw new Error("네트워크 오류: 인터넷 연결을 확인해주세요.");
+            }
+            throw error;
+        }
+    }
+
+    /**
+     * OpenAI API로 채팅
+     */
+    async chatWithOpenAI(character, messages) {
+        const systemPrompt = this.buildSystemPrompt(character);
         const recentMessages = messages.slice(-20);
 
         try {
-            const response = await fetch(this.baseUrl, {
+            const response = await fetch(this.openaiUrl, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                     "Authorization": `Bearer ${this.apiKey}`
                 },
                 body: JSON.stringify({
-                    model: this.model,
+                    model: this.openaiModel,
                     messages: [
                         { role: "system", content: systemPrompt },
                         ...recentMessages
@@ -138,22 +248,42 @@ ${speechInstructions[level]}
      */
     async testConnection() {
         try {
-            const response = await fetch(this.baseUrl, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${this.apiKey}`
-                },
-                body: JSON.stringify({
-                    model: this.model,
-                    messages: [{ role: "user", content: "test" }],
-                    max_tokens: 5
-                })
-            });
-            return response.ok;
+            if (this.provider === API_PROVIDERS.GEMINI) {
+                const url = `${this.geminiUrl}/${this.geminiModel}:generateContent?key=${this.apiKey}`;
+                const response = await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [{ role: "user", parts: [{ text: "test" }] }],
+                        generationConfig: { maxOutputTokens: 5 }
+                    })
+                });
+                return response.ok;
+            } else {
+                const response = await fetch(this.openaiUrl, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${this.apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: this.openaiModel,
+                        messages: [{ role: "user", content: "test" }],
+                        max_tokens: 5
+                    })
+                });
+                return response.ok;
+            }
         } catch {
             return false;
         }
+    }
+
+    /**
+     * 현재 사용 중인 제공자 이름 반환
+     */
+    getProviderName() {
+        return this.provider === API_PROVIDERS.GEMINI ? "Google Gemini (무료)" : "OpenAI";
     }
 }
 

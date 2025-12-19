@@ -106,12 +106,13 @@ class ChatApp {
             return;
         }
 
-        if (!apiKey.startsWith("sk-")) {
-            alert("올바른 OpenAI API 키 형식이 아닙니다. (sk-로 시작해야 함)");
+        // API 키 형식 검증 (Gemini: AIza..., OpenAI: sk-...)
+        if (!apiKey.startsWith("sk-") && !apiKey.startsWith("AIza")) {
+            alert("올바른 API 키 형식이 아닙니다.\n\n• Gemini: AIza로 시작\n• OpenAI: sk-로 시작");
             return;
         }
 
-        // API 키 설정 및 저장
+        // API 키 설정 및 저장 (자동으로 제공자 감지)
         aiClient.setApiKey(apiKey);
         storageManager.saveApiKey(apiKey);
 
