@@ -1,21 +1,23 @@
 /**
  * AI 클라이언트
  * 
- * OpenAI API 또는 Google Gemini API를 호출하여 캐릭터 응답을 생성합니다.
+ * OpenAI, Google Gemini, 또는 Groq API를 호출하여 캐릭터 응답을 생성합니다.
  * 
- * 💡 Gemini API는 무료 티어로 분당 60회 요청 가능!
+ * 💡 Groq API - 완전 무료, 초고속!
+ * 💡 Gemini API - 무료 티어 분당 60회!
  */
 
 // API 제공자 타입
 const API_PROVIDERS = {
     OPENAI: "openai",
-    GEMINI: "gemini"
+    GEMINI: "gemini",
+    GROQ: "groq"
 };
 
 class AIClient {
     constructor() {
         this.apiKey = null;
-        this.provider = API_PROVIDERS.GEMINI; // 기본값: Gemini (무료!)
+        this.provider = API_PROVIDERS.GROQ; // 기본값: Groq (무료 + 빠름!)
 
         // OpenAI 설정
         this.openaiModel = "gpt-4o-mini";
@@ -24,11 +26,14 @@ class AIClient {
         // Gemini 설정 (무료!)
         this.geminiModel = "gemini-2.0-flash-exp";
         this.geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models";
+
+        // Groq 설정 (무료 + 초고속!)
+        this.groqModel = "llama-3.3-70b-versatile";
+        this.groqUrl = "https://api.groq.com/openai/v1/chat/completions";
     }
 
     /**
      * API 제공자 설정
-     * @param {"openai" | "gemini"} provider 
      */
     setProvider(provider) {
         this.provider = provider;
@@ -45,6 +50,8 @@ class AIClient {
             this.provider = API_PROVIDERS.OPENAI;
         } else if (key.startsWith("AIza")) {
             this.provider = API_PROVIDERS.GEMINI;
+        } else if (key.startsWith("gsk_")) {
+            this.provider = API_PROVIDERS.GROQ;
         }
     }
 
@@ -107,9 +114,6 @@ ${speechInstructions[level]}
 
     /**
      * AI 응답 생성
-     * @param {Character} character 
-     * @param {Array<{role: string, content: string}>} messages 
-     * @returns {Promise<string>}
      */
     async chat(character, messages) {
         if (!this.apiKey) {
@@ -118,8 +122,57 @@ ${speechInstructions[level]}
 
         if (this.provider === API_PROVIDERS.GEMINI) {
             return this.chatWithGemini(character, messages);
+        } else if (this.provider === API_PROVIDERS.GROQ) {
+            return this.chatWithGroq(character, messages);
         } else {
             return this.chatWithOpenAI(character, messages);
+        }
+    }
+
+    /**
+     * Groq API로 채팅 (무료 + 초고속!)
+     */
+    async chatWithGroq(character, messages) {
+        const systemPrompt = this.buildSystemPrompt(character);
+        const recentMessages = messages.slice(-20);
+
+        try {
+            const response = await fetch(this.groqUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${this.apiKey}`
+                },
+                body: JSON.stringify({
+                    model: this.groqModel,
+                    messages: [
+                        { role: "system", content: systemPrompt },
+                        ...recentMessages
+                    ],
+                    max_tokens: 200,
+                    temperature: 0.8
+                })
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                if (response.status === 401) {
+                    throw new Error("API 키가 올바르지 않습니다.");
+                } else if (response.status === 429) {
+                    throw new Error("API 사용량을 초과했습니다. 잠시 후 다시 시도해주세요.");
+                } else {
+                    throw new Error(error.error?.message || "API 오류가 발생했습니다.");
+                }
+            }
+
+            const data = await response.json();
+            return data.choices[0].message.content.trim();
+
+        } catch (error) {
+            if (error.message.includes("Failed to fetch")) {
+                throw new Error("네트워크 오류: 인터넷 연결을 확인해주세요.");
+            }
+            throw error;
         }
     }
 
@@ -244,11 +297,24 @@ ${speechInstructions[level]}
 
     /**
      * API 연결 테스트
-     * @returns {Promise<boolean>}
      */
     async testConnection() {
         try {
-            if (this.provider === API_PROVIDERS.GEMINI) {
+            if (this.provider === API_PROVIDERS.GROQ) {
+                const response = await fetch(this.groqUrl, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${this.apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: this.groqModel,
+                        messages: [{ role: "user", content: "test" }],
+                        max_tokens: 5
+                    })
+                });
+                return response.ok;
+            } else if (this.provider === API_PROVIDERS.GEMINI) {
                 const url = `${this.geminiUrl}/${this.geminiModel}:generateContent?key=${this.apiKey}`;
                 const response = await fetch(url, {
                     method: "POST",
@@ -283,7 +349,9 @@ ${speechInstructions[level]}
      * 현재 사용 중인 제공자 이름 반환
      */
     getProviderName() {
-        return this.provider === API_PROVIDERS.GEMINI ? "Google Gemini (무료)" : "OpenAI";
+        if (this.provider === API_PROVIDERS.GROQ) return "Groq (무료)";
+        if (this.provider === API_PROVIDERS.GEMINI) return "Google Gemini (무료)";
+        return "OpenAI";
     }
 }
 

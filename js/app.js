@@ -106,9 +106,9 @@ class ChatApp {
             return;
         }
 
-        // API 키 형식 검증 (Gemini: AIza..., OpenAI: sk-...)
-        if (!apiKey.startsWith("sk-") && !apiKey.startsWith("AIza")) {
-            alert("올바른 API 키 형식이 아닙니다.\n\n• Gemini: AIza로 시작\n• OpenAI: sk-로 시작");
+        // API 키 형식 검증 (Groq: gsk_..., Gemini: AIza..., OpenAI: sk-...)
+        if (!apiKey.startsWith("sk-") && !apiKey.startsWith("AIza") && !apiKey.startsWith("gsk_")) {
+            alert("올바른 API 키 형식이 아닙니다.\n\n• Groq: gsk_로 시작\n• Gemini: AIza로 시작\n• OpenAI: sk-로 시작");
             return;
         }
 
