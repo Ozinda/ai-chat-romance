@@ -1,0 +1,15 @@
+# 의존성 (없음 - 순수 웹 기술)
+node_modules/
+.env
+
+# OS 파일
+.DS_Store
+Thumbs.db
+
+# 에디터
+.vscode/
+.idea/
+*.swp
+
+# 저장 파일 (로컬 테스트용)
+saves/
